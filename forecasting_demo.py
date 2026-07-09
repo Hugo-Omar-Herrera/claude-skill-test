@@ -1,16 +1,17 @@
 """
 Zero-shot forecasting demo using a pretrained time-series foundation model.
 
-This example uses Amazon Chronos through Hugging Face Transformers.
+This example uses Amazon Chronos through the chronos-forecasting package.
 Zero-shot means the model is not trained or fine-tuned on this specific dataset.
 """
 
 from typing import Optional
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import torch
-from transformers import pipeline
+from chronos import ChronosPipeline
 
 
 MODEL_ID = "amazon/chronos-t5-small"
@@ -57,20 +58,20 @@ def zero_shot_forecast(
     """
     selected_device = device or ("cuda" if torch.cuda.is_available() else "cpu")
 
-    forecaster = pipeline(
-        task="time-series-forecasting",
-        model=model_id,
-        device=0 if selected_device == "cuda" else -1,
+    forecaster = ChronosPipeline.from_pretrained(
+        model_id,
+        device_map=selected_device,
+        torch_dtype=torch.float32,
     )
 
     context = torch.tensor(df[target_column].values, dtype=torch.float32)
 
-    predictions = forecaster(
-        context,
+    samples = forecaster.predict(
+        context=context,
         prediction_length=horizon,
     )
 
-    forecast_values = predictions[0]["mean"].tolist()
+    forecast_values = np.median(samples[0].numpy(), axis=0).tolist()
 
     future_months = pd.date_range(
         start=df["month"].iloc[-1] + pd.offsets.MonthBegin(1),
